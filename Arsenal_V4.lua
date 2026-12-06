@@ -1,4 +1,4 @@
--- Arsenal V4 | standard Roblox Luau APIs | client-side
+-- Arsenal V1 | standard Roblox Luau APIs | client-side
 -- Local demo key: ARSENAL2026. Not secure authentication.
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -8,7 +8,7 @@ local PlayerGui = LP:WaitForChild("PlayerGui")
 local KEY = "ARSENAL2026"
 local Unlocked = false
 
--- Keep the V3 cleanup event name so V4 also removes a running V3 instance.
+-- Retain the shared cleanup event for older versions.
 local previous = PlayerGui:FindFirstChild("ArsenalV3Cleanup")
 if previous and previous:IsA("BindableEvent") then previous:Fire() end
 local cleanupSignal = Instance.new("BindableEvent")
@@ -27,15 +27,16 @@ local S = {
     ShowFOV = false, FOVColor = Color3.fromRGB(180, 125, 255),
     AimKey = Enum.UserInputType.MouseButton2,
     Skeleton = false, Box = false, Chams = false,
-    ShowTeam = false, ESPVisibility = false,
+    ShowTeam = false, ESPVisibility = false, RadarPreview = false,
     ESPColor = Color3.fromRGB(180, 125, 255),
     VisibleColor = Color3.fromRGB(75, 235, 135),
     HiddenColor = Color3.fromRGB(255, 75, 95)
 }
 local C = {
-    bg = Color3.fromRGB(17,17,24), panel = Color3.fromRGB(25,25,35),
-    surface = Color3.fromRGB(38,38,51), accent = Color3.fromRGB(121,79,235),
-    text = Color3.fromRGB(242,242,250), muted = Color3.fromRGB(157,157,175)
+    bg = Color3.fromRGB(17,17,19), panel = Color3.fromRGB(24,24,28),
+    surface = Color3.fromRGB(36,36,42), accent = Color3.fromRGB(152,116,237),
+    text = Color3.fromRGB(240,240,244), muted = Color3.fromRGB(145,145,155),
+    border = Color3.fromRGB(59,59,68), selected = Color3.fromRGB(53,53,64)
 }
 local function make(class, parent, props)
     local obj = Instance.new(class)
@@ -44,7 +45,7 @@ local function make(class, parent, props)
     return obj
 end
 local function rounded(obj, radius)
-    make("UICorner", obj, {CornerRadius = UDim.new(0,radius or 7)})
+    make("UICorner", obj, {CornerRadius = UDim.new(0,0)})
 end
 local function text(parent, value, size, pos, color)
     return make("TextLabel", parent, {
@@ -73,9 +74,9 @@ local function inputBox(parent, value, size, pos)
     return b
 end
 
-local GUI = make("ScreenGui", PlayerGui, {Name="ArsenalV4", ResetOnSpawn=false,
+local GUI = make("ScreenGui", PlayerGui, {Name="ArsenalV1", ResetOnSpawn=false,
     IgnoreGuiInset=true, DisplayOrder=100})
-local Overlay = make("ScreenGui", PlayerGui, {Name="ArsenalV4Overlay", ResetOnSpawn=false,
+local Overlay = make("ScreenGui", PlayerGui, {Name="ArsenalV1Overlay", ResetOnSpawn=false,
     IgnoreGuiInset=true, DisplayOrder=10})
 -- FOV circle shares the aim-selection viewport coordinates.
 local FOVCircle = make("Frame", Overlay, {
@@ -88,15 +89,15 @@ local FOVStroke=make("UIStroke",FOVCircle,{
     ApplyStrokeMode=Enum.ApplyStrokeMode.Border, Color=S.FOVColor, Thickness=1.5, Transparency=0
 })
 local Frame = make("Frame", GUI, {
-    Size=UDim2.fromOffset(460,440), Position=UDim2.new(0.5,-230,0.5,-220),
+    Size=UDim2.fromOffset(520,460), Position=UDim2.new(0.5,-260,0.5,-230),
     BackgroundColor3=C.bg, BorderSizePixel=0, Active=true
 })
 rounded(Frame,12)
-make("UIStroke", Frame, {Color=C.accent, Thickness=1, Transparency=0.4})
+make("UIStroke", Frame, {Color=C.border, Thickness=1, Transparency=0})
 local Header = make("Frame", Frame, {Size=UDim2.new(1,0,0,46),
     BackgroundColor3=C.panel, BorderSizePixel=0, Active=true})
 rounded(Header,12)
-local Title = text(Header,"  ARSENAL  /  V4",UDim2.new(1,-90,1,0),UDim2.fromOffset(10,0))
+local Title = text(Header,"  ARSENAL  /  V1",UDim2.new(1,-90,1,0),UDim2.fromOffset(10,0))
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 18
 local Close = button(Header,"—",UDim2.fromOffset(34,28),UDim2.new(1,-44,0,9))
@@ -137,16 +138,24 @@ local Status=text(Login,"Enter your access key to continue.",UDim2.new(1,0,0,30)
 local Menu=make("Frame",Frame,{Position=UDim2.fromOffset(12,56),Size=UDim2.new(1,-24,1,-68),BackgroundTransparency=1,Visible=false})
 local TabBar=make("Frame",Menu,{Size=UDim2.new(1,0,0,36),BackgroundTransparency=1})
 make("UIListLayout",TabBar,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
-local Pages,Tabs={},{}
+local Pages,Tabs,TabIndicators={},{},{}
 local function selectTab(name)
-    for n,p in pairs(Pages) do p.Visible=n==name; Tabs[n].BackgroundColor3=n==name and C.accent or C.surface end
+    for n,p in pairs(Pages) do
+        local selected=n==name
+        p.Visible=selected
+        Tabs[n].BackgroundColor3=selected and C.selected or C.surface
+        Tabs[n].TextColor3=selected and C.text or C.muted
+        TabIndicators[n].Visible=selected
+    end
 end
 local function tab(name,order)
     local b=button(TabBar,name,UDim2.new(1/3,-4,1,0)); b.LayoutOrder=order
+    TabIndicators[name]=make("Frame",b,{Size=UDim2.new(1,0,0,2),Position=UDim2.new(0,0,1,-2),BackgroundColor3=C.accent,BorderSizePixel=0,Visible=false})
     local p=make("ScrollingFrame",Menu,{Position=UDim2.fromOffset(0,46),Size=UDim2.new(1,0,1,-70),
         BackgroundColor3=C.panel,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,
         ScrollBarThickness=4,ScrollBarImageColor3=C.accent,Visible=false})
     rounded(p,9)
+    make("UIStroke",p,{Color=C.border,Thickness=1,Transparency=0.3})
     make("UIPadding",p,{PaddingTop=UDim.new(0,10),PaddingBottom=UDim.new(0,10),PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)})
     make("UIListLayout",p,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
     Tabs[name],Pages[name]=b,p
@@ -158,14 +167,14 @@ local function row(parent,label,height)
     text(r,label,UDim2.new(0.55,0,1,0))
     return r
 end
-local function toggle(parent,label,key)
+local function toggle(parent,label,key,onChange)
     local r=row(parent,label)
     local b=button(r,"",UDim2.fromOffset(92,30),UDim2.new(1,-92,0,3))
     local function refresh()
         b.Text=S[key] and "ON" or "OFF"
         b.BackgroundColor3=S[key] and C.accent or C.surface
     end
-    connect(b.Activated,function() S[key]=not S[key]; refresh() end)
+    connect(b.Activated,function() S[key]=not S[key]; refresh(); if onChange then onChange(S[key]) end end)
     refresh()
 end
 -- One active slider at a time; mouse and touch are both supported.
@@ -206,7 +215,7 @@ local function slider(parent,label,key,min,max,step,decimals,suffix)
         BackgroundTransparency=1,Text="",AutoButtonColor=false,Active=true
     })
     local track=make("Frame",hit,{
-        Size=UDim2.new(1,0,0,6),Position=UDim2.new(0,0,0.5,-3),
+        Size=UDim2.new(1,0,0,4),Position=UDim2.new(0,0,0.5,-2),
         BackgroundColor3=C.surface,BorderSizePixel=0
     })
     rounded(track,3)
@@ -214,7 +223,7 @@ local function slider(parent,label,key,min,max,step,decimals,suffix)
     rounded(fill,3)
     local knob=make("Frame",track,{
         AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0,0.5),
-        Size=UDim2.fromOffset(14,14),BackgroundColor3=C.text,BorderSizePixel=0,ZIndex=3
+        Size=UDim2.fromOffset(10,14),BackgroundColor3=C.text,BorderSizePixel=0,ZIndex=3
     })
     rounded(knob,7)
     local fmt="%."..tostring(decimals).."f"
@@ -304,10 +313,49 @@ colorField(ESPPage,"Default color","ESPColor")
 colorField(ESPPage,"Visible color","VisibleColor")
 colorField(ESPPage,"Obstructed color","HiddenColor")
 note(ESPPage,"Colors: #RRGGBB. All ESP types can be combined.")
+
+-- Radar UI preview only. All dots are fixed examples, not player data.
+local radarRow
+toggle(ESPPage,"Radar preview","RadarPreview",function(enabled)
+    if radarRow then radarRow.Visible=enabled end
+end)
+radarRow=make("Frame",ESPPage,{
+    Size=UDim2.new(1,-5,0,222), BackgroundTransparency=1,
+    LayoutOrder=#ESPPage:GetChildren(),Visible=S.RadarPreview
+})
+local radar=make("Frame",radarRow,{
+    AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,4),
+    Size=UDim2.fromOffset(184,184),BackgroundColor3=Color3.fromRGB(16,16,20),
+    BorderSizePixel=0,ClipsDescendants=true
+})
+make("UIStroke",radar,{Color=C.border,Thickness=1})
+for _,radius in ipairs({28,56,84}) do
+    local ring=make("Frame",radar,{
+        AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+        Size=UDim2.fromOffset(radius*2,radius*2),BackgroundTransparency=1
+    })
+    make("UICorner",ring,{CornerRadius=UDim.new(0.5,0)})
+    make("UIStroke",ring,{Color=C.border,Thickness=1})
+end
+make("Frame",radar,{Size=UDim2.new(1,0,0,1),Position=UDim2.fromScale(0,0.5),BackgroundColor3=C.border,BorderSizePixel=0})
+make("Frame",radar,{Size=UDim2.new(0,1,1,0),Position=UDim2.fromScale(0.5,0),BackgroundColor3=C.border,BorderSizePixel=0})
+local center=text(radar,"▲",UDim2.fromOffset(20,20),UDim2.new(0.5,-10,0.5,-10),C.text)
+center.TextXAlignment=Enum.TextXAlignment.Center
+for _,sample in ipairs({{0.28,0.32,false},{0.7,0.23,false},{0.76,0.67,false},{0.4,0.77,true}}) do
+    local dot=make("Frame",radar,{
+        AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(sample[1],sample[2]),
+        Size=UDim2.fromOffset(6,6),BorderSizePixel=0,
+        BackgroundColor3=sample[3] and Color3.fromRGB(105,198,154) or Color3.fromRGB(239,98,109)
+    })
+    make("UICorner",dot,{CornerRadius=UDim.new(0.5,0)})
+end
+local radarLabel=text(radarRow,"RADAR PREVIEW / SAMPLE POSITIONS",UDim2.new(1,0,0,25),UDim2.fromOffset(0,194),C.muted)
+radarLabel.TextSize=11
+radarLabel.TextXAlignment=Enum.TextXAlignment.Center
 note(SettingsPage,"Right Shift: show / hide menu")
 note(SettingsPage,"Drag the title bar to move the window.")
-note(SettingsPage,"Local key authentication | V4")
-text(Menu,"V4  /  RIGHT SHIFT TO HIDE",UDim2.new(1,0,0,20),UDim2.new(0,0,1,-20),C.muted).TextSize=11
+note(SettingsPage,"Local key authentication | V1")
+text(Menu,"V1  /  RIGHT SHIFT TO HIDE",UDim2.new(1,0,0,20),UDim2.new(0,0,1,-20),C.muted).TextSize=11
 local function authenticate()
     if Unlocked then return end
     if KeyBox.Text==KEY then
@@ -447,7 +495,7 @@ local function updateESP(camera,params)
             local r=record(p,c)
             local col=espColor(camera,c,params)
             if S.Chams then
-                if not r.cham then r.cham=make("Highlight",c,{Name="ArsenalV4Chams",Adornee=c,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop,FillTransparency=0.65,OutlineTransparency=0}) end
+                if not r.cham then r.cham=make("Highlight",c,{Name="ArsenalV1Chams",Adornee=c,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop,FillTransparency=0.65,OutlineTransparency=0}) end
                 r.cham.FillColor=col; r.cham.OutlineColor=col
             elseif r.cham then r.cham:Destroy(); r.cham=nil end
             hide(r.box)
@@ -474,7 +522,7 @@ local function updateESP(camera,params)
     end
 end
 connect(Players.PlayerRemoving,remove)
-local renderName="ArsenalV4Render_"..game:GetService("HttpService"):GenerateGUID(false)
+local renderName="ArsenalV1Render_"..game:GetService("HttpService"):GenerateGUID(false)
 local elapsed=0
 RunService:BindToRenderStep(renderName,Enum.RenderPriority.Camera.Value+1,function(dt)
     local camera=workspace.CurrentCamera
